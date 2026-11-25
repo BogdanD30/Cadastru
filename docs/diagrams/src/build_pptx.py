@@ -257,6 +257,17 @@ for i, (img, h, b) in enumerate(screens):
     s.text(x + 3.65, y + 0.25, 2.15, 2.1, [P(h, 16, DEEP, True, after=4), P(b, 13, MUTED)], name=f"{h} caption")
 s.footer(14); slides.append(s)
 
+# 14b ---------------------------------------------------------------- planned: parcel plan view
+s = Slide(); s.title("Planned: a graphical view of the parcel")
+s.fit("ui_parcel_plan", 0.6, 1.4, 7.0, 5.3, "Mock-up of the planned plan view: one parcel drawn with the buildings on it", align="l")
+s.shape(8.1, 1.55, 1.1, 0.34, fill=AMBER, r=0.17, name="Planned chip")
+s.text(8.1, 1.55, 1.1, 0.34, [P("Planned", 12, DEEP, True, align="c")], anchor="ctr", name="Planned chip text")
+for i, (h, b) in enumerate([("What it shows", "One parcel drawn as a shape, with its buildings on it. Colours tell owned from not owned, and a click opens the building."),
+                            ("Same access levels", "Visitors see only owned or not owned, never names or prices. Owners and clerks see more, as on the other screens."),
+                            ("To decide", "Parcel boundaries and building positions must be stored. How to store them is still open.")]):
+    callout(s, 8.1, 2.2 + i * 1.6, 4.6, h, b, hsize=17, bsize=14)
+s.footer(15); slides.append(s)
+
 # 15 ----------------------------------------------------------------- status (dark)
 s = Slide(DEEP, dark=True); s.title("Where we are and what comes next", WHITE)
 cols = [("Done", AMBER, DEEP, ["PostgreSQL schema: 10 tables, constraints and lookup data, saved in docs/sql",
@@ -268,6 +279,7 @@ cols = [("Done", AMBER, DEEP, ["PostgreSQL schema: 10 tables, constraints and lo
                               "HikariCP and the first Javalin endpoints",
                               "BCrypt login and role checks",
                               "Angular screens, public search first",
+                              "Graphical plan view of a parcel with its buildings",
                               "Database hardening: limited app role, audit columns"])]
 for i, (h, fc, tc, items) in enumerate(cols):
     x = 0.6 + i * 6.2
@@ -275,7 +287,7 @@ for i, (h, fc, tc, items) in enumerate(cols):
     s.shape(x + 0.3, 1.9, 1.3, 0.45, fill=fc, r=0.22, name=f"{h} chip")
     s.text(x + 0.3, 1.9, 1.3, 0.45, [P(h, 15, tc, True, align="c")], anchor="ctr", name=f"{h} chip text")
     s.text(x + 0.3, 2.65, 5.35, 3.9, [P(t, 18, WHITE, bullet=True, after=10, bcolor=AMBER) for t in items], name=f"{h} list")
-s.footer(15); slides.append(s)
+s.footer(16); slides.append(s)
 
 # ----------------------------------------------------------------- package parts
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '

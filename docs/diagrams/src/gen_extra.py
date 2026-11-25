@@ -252,6 +252,31 @@ def mockups():
     button(S, 30, 360, 110, "Save"); button(S, 150, 360, 110, "Cancel", False)
     export(S, "ui_clerk_parcel", BUILD)
 
+def parcel_plan():
+    """Planned screen: graphical plan of one parcel with the buildings on it (public view)."""
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/parcels/100234/plan"); navbar(S, ["Search", "Log in", "Register"], "Search")
+    S.text(30, 112, "Parcel 100234  ·  plan view", 16, "start", True, INK)
+    S.rect(30, 126, 345, 308, "#F9FAFB", "#D1D5DB", 1.2, 6)
+    for gx in range(60, 375, 40): S.line(gx, 127, gx, 433, "#EEF0F3", 1)
+    for gy in range(150, 434, 40): S.line(31, gy, 374, gy, "#EEF0F3", 1)
+    S.add(f'<polygon points="58,172 338,160 352,392 74,412" fill="#EAF1FB" stroke="{C["proc_s"]}" stroke-width="2.2" stroke-linejoin="round"/>')
+    S.text(70, 190, "Parcel 100234", 11.5, "start", True, C["proc_s"])
+    S.rect(104, 218, 118, 92, "#D6E4F7", "#B7791F", 3, 3); S.text(163, 262, "100234-C1", 12, "middle", True, INK); S.text(163, 279, "House", 11, "middle", False, MUTED)
+    S.rect(250, 318, 70, 56, "#E7F5EC", C["ok_s"], 1.8, 3); S.text(285, 344, "100234-C2", 11, "middle", True, INK); S.text(285, 360, "Garage", 10.5, "middle", False, MUTED)
+    S.add(f'<path d="M352,146 L352,118 M346,126 L352,116 L358,126" stroke="{INK}" stroke-width="1.6" fill="none"/>'); S.text(352, 112, "N", 10.5, "middle", True, INK)
+    S.line(270, 424, 330, 424, INK, 2); S.line(270, 419, 270, 429, INK, 2); S.line(330, 419, 330, 429, INK, 2); S.text(300, 418, "10 m", 10.5, "middle", False, MUTED)
+    S.text(392, 140, "Details", 13, "start", True, INK)
+    for i, (k, v) in enumerate([("Address", "Str. Florilor 5"), ("Land use", "Residential"), ("Size", "450.00 m2")]):
+        S.text(392, 162+i*20, k, 11, "start", False, MUTED); S.text(458, 162+i*20, v, 11.5, "start", True, INK, maxw=120)
+    S.text(392, 228, "Status", 11, "start", False, MUTED); S.rect(458, 215, 72, 17, "#EAF1FB", C["proc_s"], 1, 8); S.text(494, 227.5, "Owned", 10.5, "middle", True, INK)
+    S.text(392, 262, "Legend", 13, "start", True, INK)
+    S.rect(392, 272, 14, 14, "#D6E4F7", C["proc_s"], 1.2, 2); S.text(412, 284, "Owned", 11.5, "start", False, INK)
+    S.rect(392, 294, 14, 14, "#E7F5EC", C["ok_s"], 1.2, 2); S.text(412, 306, "Not owned", 11.5, "start", False, INK)
+    S.rect(385, 322, 195, 112, "#FFFFFF", "#B7791F", 1.6, 6); S.text(395, 342, "Selected: 100234-C1", 12, "start", True, INK, maxw=178)
+    for i, t in enumerate(["House, 2 floors, built 2008", "Size 120 m2, usable 95 m2", "Status: owned", "Open building details"]):
+        S.text(395, 363+i*19, t, 11, "start", False, (C["nav"] if i == 3 else INK), maxw=178)
+    return export(S, "ui_parcel_plan", BUILD)
+
 if __name__ == "__main__":
-    for f in (usecases, activity, states, packages, components, communication, mockups):
+    for f in (usecases, activity, states, packages, components, communication, mockups, parcel_plan):
         r = f(); print(f.__name__, "ok")
