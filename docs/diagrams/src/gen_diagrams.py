@@ -31,7 +31,7 @@ def d1():
     ls = []
     for i, (t, sub) in enumerate(layers):
         sh = Shape(566, 118+i*104, 238, 66); ls.append(sh); box(S, sh.x, sh.y, sh.w, sh.h, "#FFFFFF", C["be_s"], t, sub, 14)
-    pool = Shape(566, 440, 238, 60); box(S, pool.x, pool.y, pool.w, pool.h, "#FFFFFF", C["be_s"], "Connection pool", "HikariCP  (Singleton)")
+    pool = Shape(566, 440, 238, 60); box(S, pool.x, pool.y, pool.w, pool.h, "#FFFFFF", C["be_s"], "ConnectionFactory", "Singleton (pool planned)")
     for a, b in [(ls[0], ls[1]), (ls[1], ls[2]), (ls[2], pool)]: S.poly([a.a("b"), b.a("t")], end="arrow")
     S.label(ls[0].cx+8, ls[0].y+ls[0].h+22, "calls", 11); S.label(ls[1].cx+8, ls[1].y+ls[1].h+22, "calls", 11); S.label(ls[2].cx+8, ls[2].y+ls[2].h+26, "gets connection", 11)
     S.text(905, 36, "DATABASE", 12, "start", True, MUTED)
@@ -150,8 +150,8 @@ def d3a():
     su = classbox(S, 790, 20, 250, "SingleUser", ["id: int", "cnp: String", "firstName: String", "lastName: String", "phone: String"], color="blue")
     co = classbox(S, 790, 175, 250, "Company", ["id: int", "taxId: String", "name: String"], color="blue")
     po = classbox(S, 350, 330, 240, "ParcelOwnership", ["id: int", "share: decimal", "price: decimal", "startDate: LocalDate", "endDate: LocalDate"], color="purple")
-    par = classbox(S, 700, 330, 250, "Parcel", ["id: int", "cadastralNumber: String", "address: String", "sizeSqm: decimal"], color="blue")
-    lu = classbox(S, 1005, 347, 130, "LandUse", ["id: int", "name: String"], color="grey")
+    par = classbox(S, 700, 330, 250, "Parcel", ["id: Integer", "cadastralNumber: String", "address: String", "sizeSqm: decimal"], color="blue")
+    lu = classbox(S, 1005, 347, 130, "LandUse", ["id: Integer", "name: String"], stereo="record", color="grey")
     bo = classbox(S, 350, 520, 240, "BuildingOwnership", ["id: int", "share: decimal", "price: decimal", "startDate: LocalDate", "endDate: LocalDate"], color="purple")
     bld = classbox(S, 700, 520, 250, "Building", ["id: int", "cadastralNumber: String", "sizeSqm: decimal", "usableAreaSqm: decimal", "floors: int", "yearBuilt: int"], color="blue")
     bt = classbox(S, 1005, 554, 130, "BuildingType", ["id: int", "name: String"], color="grey")
@@ -176,31 +176,37 @@ def d3a():
     return export(S, "d3a_class_domain", BUILD)
 
 def d3b():
-    S = Svg(1050, 650); A, B, Cc = 30, 385, 740; W = 280; R1, R2, R3 = 20, 200, 380
+    S = Svg(1430, 700); A, B, Cc, D = 30, 390, 750, 1110; W = 280; R1, R2, R3 = 20, 200, 430
     hand = classbox(S, A, R1, W, "ParcelHandler", ["-service: ParcelService"], ["+registerParcel(ctx)", "+getParcel(ctx)", "+searchParcels(ctx)"], color="green")
-    serv = classbox(S, B, R1, W, "ParcelService", ["-repository: ParcelRepository"], ["+register(dto, account): Parcel", "+findById(id): Parcel", "+search(criteria): List<Parcel>"], color="green")
-    repo = classbox(S, Cc, R1, W, "ParcelRepository", [], ["+save(p): Parcel", "+findById(id): Optional<Parcel>", "+existsByCadastralNumber(nr): boolean", "+search(criteria): List<Parcel>"], stereo="interface", color="green")
-    dto = classbox(S, A, R2, W, "ParcelDto", ["+id: int", "+cadastralNumber: String", "+address: String", "+sizeSqm: decimal"], None, stereo="DTO", color="amber")
-    par = classbox(S, B, R2, W, "Parcel", ["-id: int", "-cadastralNumber: String", "-address: String", "-sizeSqm: decimal"], ["+builder(): ParcelBuilder"], color="blue")
-    jdbc = classbox(S, Cc, R2, W, "JdbcParcelRepository", ["-pool: ConnectionPool"], ["+save(p): Parcel", "+findById(id)", "+existsByCadastralNumber(nr)", "+search(criteria)"], color="green")
-    fac = classbox(S, A, R3, 296, "RepositoryFactory", [], ["+createParcelRepository(): ParcelRepository", "+createOwnerRepository(): OwnerRepository", "+createAccountRepository(): AccountRepository"], stereo="Factory", color="amber")
-    bld = classbox(S, B, R3, W, "ParcelBuilder", ["-cadastralNumber: String", "-address: String", "-sizeSqm: decimal"], ["+cadastralNumber(nr): ParcelBuilder", "+address(a): ParcelBuilder", "+sizeSqm(s): ParcelBuilder", "+build(): Parcel"], stereo="Builder", color="amber")
-    pool = classbox(S, Cc, R3, W, "ConnectionPool", ["-instance: ConnectionPool {static}", "-dataSource: HikariDataSource"], ["+getInstance(): ConnectionPool", "+getConnection(): Connection"], stereo="Singleton", color="amber")
-    yh = R1 + 60
-    S.poly([(hand.x+hand.w, yh), (serv.x, yh)], end="arrow"); S.label(352, yh-7, "calls", 11.5, "middle", MUTED, False, True)
-    S.poly([(serv.x+serv.w, yh), (repo.x, yh)], end="arrow"); S.label(702, yh-7, "depends on", 11.5, "middle", MUTED, False, True)
+    serv = classbox(S, B, R1, W, "ParcelService", ["-repository: ParcelRepository"], ["+register(dto, account): Parcel", "+findById(id): Parcel", "+search(text): List<Parcel>"], color="green")
+    prep = classbox(S, Cc, R1, W, "ParcelRepository", [], ["+findByCadastralNumber(nr): Optional<Parcel>", "+searchByAddress(address): List<Parcel>"], stereo="interface", color="green")
+    gen = classbox(S, D, R1, W, "Repository<T>", [], ["+insert(entity: T): T", "+update(entity: T): void", "+delete(id: int): void", "+findById(id: int): Optional<T>", "+findAll(): List<T>"], stereo="interface", color="green")
+    dto = classbox(S, A, R2, W, "ParcelDto", ["+id: Integer", "+cadastralNumber: String", "+address: String", "+sizeSqm: BigDecimal"], None, stereo="DTO, planned", color="amber")
+    par = classbox(S, B, R2, W, "Parcel", ["-id: Integer {final}", "-cadastralNumber: String {final}", "-address: String", "-sizeSqm: BigDecimal", "-landUse: LandUse {final}"], ["+builder(): ParcelBuilder"], color="blue")
+    jdbc = classbox(S, Cc, R2, W, "JdbcParcelRepository", ["-connectionFactory: ConnectionFactory"], ["+insert(p): Parcel", "+update(p)", "+delete(id)", "+findById(id)", "+findAll()", "+findByCadastralNumber(nr)", "+searchByAddress(address)"], color="green")
+    cf = classbox(S, D, R2, W, "ConnectionFactory", ["-url: String", "-user: String", "-pass: String"], ["+getInstance(): ConnectionFactory", "+getConnection(): Connection"], stereo="Singleton", color="amber")
+    fac = classbox(S, A, R3, 296, "RepositoryFactory", [], ["+createParcelRepository(): ParcelRepository", "+createOwnerRepository(): OwnerRepository", "+createAccountRepository(): AccountRepository"], stereo="Factory, planned", color="amber")
+    bld = classbox(S, B, R3, W, "ParcelBuilder", ["-cadastralNumber: String", "-address: String", "-sizeSqm: BigDecimal"], ["+cadastralNumber(nr): ParcelBuilder", "+address(a): ParcelBuilder", "+sizeSqm(s): ParcelBuilder", "+build(): Parcel"], stereo="Builder, planned", color="amber")
+    rex = classbox(S, Cc, R3, W, "RepositoryException", [], None, stereo="extends RuntimeException", color="grey")
+    nfx = classbox(S, D, R3, W, "NotFoundException", [], None, stereo="extends RuntimeException", color="grey")
+    yh = R1 + 50
+    S.poly([(hand.x+hand.w, yh), (serv.x, yh)], end="arrow"); S.label(350, yh-7, "calls", 11.5, "middle", MUTED, False, True)
+    S.poly([(serv.x+serv.w, yh), (prep.x, yh)], end="arrow"); S.label(710, yh-7, "depends on", 11.5, "middle", MUTED, False, True)
+    S.poly([(prep.x+prep.w, yh), (gen.x, yh)], end="tri"); S.label(1070, yh-7, "extends", 11.5, "middle", MUTED, False, True)
     S.poly([hand.a("b"), dto.a("t")], end="open", dash="5 4"); S.label(hand.cx+8, 178, "«uses»", 11.5, "start", MUTED, False, True)
     S.poly([serv.a("b"), par.a("t")], end="open", dash="5 4"); S.label(serv.cx+8, 178, "«uses»", 11.5, "start", MUTED, False, True)
-    S.poly([jdbc.a("t"), repo.a("b")], end="tri", dash="6 4"); S.label(jdbc.cx+8, 188, "implements", 11.5, "start", MUTED, False, True)
-    S.poly([jdbc.a("b"), pool.a("t")], end="arrow"); S.label(pool.cx+8, 360, "getConnection()", 11.5, "start", MUTED, False, True)
-    yj = jdbc.a("l", .3)[1]; S.poly([jdbc.a("l", .3), (par.x+par.w, yj)], end="open", dash="5 4"); S.label(700, yj-7, "«uses»", 11.5, "middle", MUTED, False, True)
-    S.poly([bld.a("t"), par.a("b")], end="open", dash="5 4"); S.label(bld.cx+8, 372, "«creates»", 11.5, "start", MUTED, False, True)
-    yb = R3 + 205; yj2 = jdbc.a("l", .8)[1]
-    S.poly([fac.a("b"), (fac.cx, yb), (700, yb), (700, yj2), jdbc.a("l", .8)], end="open", dash="5 4"); S.label(fac.cx+10, yb-7, "«creates»", 11.5, "start", MUTED, False, True)
-    S.text(30, 604, "Same structure for Building, Owner and Account.", 12, "start", False, MUTED, True)
+    S.poly([jdbc.a("t"), prep.a("b")], end="tri", dash="6 4"); S.label(jdbc.cx+8, 188, "implements", 11.5, "start", MUTED, False, True)
+    yc = jdbc.a("r", .2)[1]; S.poly([(jdbc.x+jdbc.w, yc), (cf.x, yc)], end="arrow"); S.label(1070, yc-7, "connects", 11.5, "middle", MUTED, False, True)
+    yj = jdbc.a("l", .3)[1]; S.poly([(jdbc.x, yj), (par.x+par.w, yj)], end="open", dash="5 4"); S.label(710, yj-7, "«uses»", 11.5, "middle", MUTED, False, True)
+    S.poly([jdbc.a("b", .3), rex.a("t", .3)], end="open", dash="5 4"); S.label(jdbc.x+jdbc.w*.3+8, 412, "«throws»", 11.5, "start", MUTED, False, True)
+    ynf = 410; S.poly([jdbc.a("b", .9), (jdbc.x+jdbc.w*.9, ynf), (nfx.cx, ynf), nfx.a("t")], end="open", dash="5 4"); S.label(1060, ynf-6, "«throws»", 11.5, "middle", MUTED, False, True)
+    S.poly([bld.a("t"), par.a("b")], end="open", dash="5 4"); S.label(bld.cx+8, 410, "«creates»", 11.5, "start", MUTED, False, True)
+    yj2 = jdbc.a("l", .8)[1]; xf = fac.x + fac.w - 24
+    S.poly([(xf, fac.y), (xf, 385), (715, 385), (715, yj2), (jdbc.x, yj2)], end="open", dash="5 4"); S.label(xf+10, 378, "«creates»", 11.5, "start", MUTED, False, True)
+    S.text(30, 650, "Same structure for Building, Owner and Account. Repository<T> is shared by all repositories.", 12, "start", False, MUTED, True)
     lx = 30
-    for col, lab in (("green", "Layer classes"), ("blue", "Domain entity"), ("amber", "Design pattern")):
-        S.rect(lx, 613, 14, 14, HDR[col], EDG[col], 1.4, 2); S.text(lx+20, 624, lab, 11.5, "start", False, INK); lx += 150
+    for col, lab in (("green", "Layer classes"), ("blue", "Domain entity"), ("amber", "Design pattern"), ("grey", "Exception")):
+        S.rect(lx, 665, 14, 14, HDR[col], EDG[col], 1.4, 2); S.text(lx+20, 676, lab, 11.5, "start", False, INK); lx += 150
     return export(S, "d3b_class_patterns", BUILD)
 
 def d3c():
@@ -301,10 +307,10 @@ def d5a():
     return export(sequence(parts, m, fr), "d5a_seq_login", BUILD)
 def d5b():
     parts = [("Clerk", "actor"), ("Angular UI", "ui"), ("ParcelHandler", "handler"), ("ParcelService", "service"), ("Parcel\nRepository", "repo"), ("PostgreSQL", "db")]
-    m = [M(1,0,1,"submit parcel form"), M(2,1,2,"POST /api/parcels"), M(3,2,3,"register(dto, account)"), M(4,3,3,"check role = clerk, validate","self"), M(5,3,4,"existsByCadastralNumber"), M(6,4,5,"SELECT count(*)"), M(7,5,4,"count","ret"), M(8,4,3,"exists = true / false","ret"),
-         M(9,3,4,"save(parcel)"), M(10,4,5,"INSERT INTO parcel"), M(11,5,4,"generated id","ret"), M(12,4,3,"Parcel","ret"), M(13,3,2,"Parcel","ret"), M(14,2,1,"201 Created","ret"), M(15,1,0,"show confirmation","ret"),
+    m = [M(1,0,1,"submit parcel form"), M(2,1,2,"POST /api/parcels"), M(3,2,3,"register(dto, account)"), M(4,3,3,"check role = clerk, validate","self"), M(5,3,4,"findByCadastralNumber"), M(6,4,5,"SELECT by cadastral_nr"), M(7,5,4,"row or none","ret"), M(8,4,3,"Optional<Parcel>","ret"),
+         M(9,3,4,"insert(parcel)"), M(10,4,5,"INSERT RETURNING id"), M(11,5,4,"generated id","ret"), M(12,4,3,"Parcel with id","ret"), M(13,3,2,"Parcel","ret"), M(14,2,1,"201 Created","ret"), M(15,1,0,"show confirmation","ret"),
          M(16,3,2,"DuplicateException","ret"), M(17,2,1,"409 Conflict","ret"), M(18,1,0,"show error message","ret")]
-    fr = [dict(kind="alt", start=8, end=17, cond="number is new", else_at=15, else_cond="number already registered", x1=0, x2=5)]
+    fr = [dict(kind="alt", start=8, end=17, cond="Optional is empty (number is new)", else_at=15, else_cond="number already registered", x1=0, x2=5)]
     return export(sequence(parts, m, fr), "d5b_seq_register_parcel", BUILD)
 def d5c():
     parts = [("Owner", "actor"), ("Angular UI", "ui"), ("ParcelHandler", "handler"), ("ParcelService", "service"), ("Ownership\nRepository", "repo"), ("PostgreSQL", "db")]

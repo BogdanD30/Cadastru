@@ -131,7 +131,7 @@ Thread-safe **holder-class Singleton** with `private final` fields set in the co
 
 1. Fix `ConnectionFactory` (section 6) and run the `SELECT count(*)` test.
 2. Export the schema + lookup data to `docs/sql/` and make the first Git commit.
-3. First vertical slice in Java: `Parcel` model + `ParcelRepository` (interface) + `JdbcParcelRepository` + a tiny test.
+3. First vertical slice in Java: `Parcel` model + `Repository` (interface) + `JdbcParcelRepository` + a tiny test.
 4. Add HikariCP (the Singleton then holds the pool), then Javalin and the first endpoint.
 5. Add BCrypt + login, then the role checks.
 6. Angular frontend, screen by screen (public search first).
