@@ -24,7 +24,7 @@ Cadastru is a cadastre web application: it registers **land parcels**, the **bui
 |---|---|
 | **Visitor** (no login) | Public search. Parcels and buildings shown only as **owned / not owned**. No names, no prices. Can register an account. |
 | **User** (registered, not linked) | Same as visitor, plus log in / out. |
-| **Owner** (account linked to an owner record) | Own properties in detail, ownership history. Read-only. |
+| **Owner** (account linked to an owner record) | Own properties in detail, ownership history. Never changes the register; **sends requests** to register or update a parcel or building. |
 | **Clerk** | Everything: edits register, manages owners, **links accounts to owners**, assigns / changes ownership. Clerk accounts are created in the database only. |
 
 - **Account roles are only `user` and `clerk`.** "Owner" is a *fact* (the account is linked to an owner record), not a role.
@@ -40,6 +40,12 @@ Cadastru is a cadastre web application: it registers **land parcels**, the **bui
 - A building belongs to exactly **one parcel** (`parcel_id` NOT NULL). Owner of a building may differ from owner of the parcel.
 - Land use and building type are **lookup tables**. Building has both `size_sqm` and `usable_area_sqm` (usable <= size), floors >= 1, `year_built`.
 - Every FK refuses deletes where history exists (`RESTRICT`); `account.owner_id` is `ON DELETE SET NULL`.
+
+### Requests (added 2026-11-26, `docs/sql/03_requests.sql`)
+- Tables `parcel_request`, `building_request`; `request_type` new/update; `status` pending/approved/rejected/cancelled.
+- The register changes only when a clerk approves.
+- **Java must check:** new parcel: any registered user or owner; new building: only a current owner of the parcel; update: only a current owner of the property; only a clerk reviews; only pending requests change status and only the sender cancels; approval = register change + status change **in one transaction**; approval does not assign ownership.
+- The database does not check the reviewer's role or the order of status changes.
 
 ### Rules checked in Java (not in the database)
 - Sum of the current shares of a property <= 100%.

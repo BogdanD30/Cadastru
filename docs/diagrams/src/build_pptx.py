@@ -72,7 +72,8 @@ class Slide:
         w, h = (bw, bw / ar) if bw / bh < ar else (bh * ar, bh)
         x = bx + (bw - w) / 2 if align == "c" else bx
         s.pic(path, x, by + (bh - h) / 2, w, h, alt); return x, by + (bh - h) / 2, w, h
-    def footer(s, n):
+    def footer(s, _unused=None):
+        n = len(slides) + 1  # the slide is appended right after its footer
         c = "9FB8B4" if s.dark else MUTED
         s.text(0.6, 7.08, 4, 0.26, [P("Cadastru", 11, c)], anchor="ctr", name="Footer")
         s.text(11.73, 7.08, 1.0, 0.26, [P(str(n), 11, c, align="r")], anchor="ctr", name="Slide number")
@@ -90,6 +91,12 @@ def badge(s, x, y, n, d=0.5, fill=AMBER, color=DEEP, size=16):
 
 def callout(s, x, y, w, head, body, hsize=17, bsize=14, hcolor=DEEP, bcolor=MUTED):
     s.text(x, y, w, 1.3, [P(head, hsize, hcolor, True, after=3), P(body, bsize, bcolor)], name=head)
+
+def picture_slide(title, img, caption, alt):
+    s = Slide(); s.title(title)
+    s.fit(img, 0.6, 1.4, 12.13, 4.95, alt)
+    s.text(0.6, 6.5, 12.13, 0.45, [P(caption, 14, MUTED, align="c")], name="Caption")
+    s.footer(); slides.append(s)
 
 slides = []
 
@@ -113,7 +120,7 @@ for i, (h, b) in enumerate(rows):
     y = 1.65 + i * 1.5
     badge(s, 0.6, y + 0.05, i + 1)
     s.text(1.35, y, 5.5, 1.3, [P(h, 21, DEEP, True, after=3), P(b, 15, MUTED)], name=h)
-stats = [("10", "database tables"), ("4", "access levels"), ("20", "use cases"), ("25", "diagrams and mock-ups")]
+stats = [("12", "database tables"), ("4", "access levels"), ("23", "use cases"), (str(len([f for f in os.listdir(IMG) if f.endswith(".png")])), "diagrams and mock-ups")]
 for i, (n, l) in enumerate(stats):
     x, y = 7.4 + (i % 2) * 2.7, 1.6 + (i // 2) * 2.6
     s.shape(x, y, 2.5, 2.3, fill=TINT, r=0.15, name=f"Stat card {l}")
@@ -125,9 +132,9 @@ s.footer(2); slides.append(s)
 # 3 ------------------------------------------------------------------ access levels
 s = Slide(); s.title("Four levels of access")
 lv = [("Visitor", "No login", ["Public search", "Parcels and buildings shown only as owned or not owned", "No names, no prices", "Can register an account"]),
-      ("User", "Registered account", ["Everything a visitor can do", "Logs in and out", "Not yet linked to an owner record"]),
-      ("Owner", "Account linked to an owner", ["Own properties in detail", "Ownership history", "Read-only"]),
-      ("Clerk", "Maintains the register", ["Edits parcels and buildings", "Manages owners", "Links accounts to owners", "Assigns and changes ownership", "Created in the database only"])]
+      ("User", "Registered account", ["Everything a visitor can do", "Logs in and out", "Can send a request for a new parcel", "Not yet linked to an owner record"]),
+      ("Owner", "Account linked to an owner", ["Own properties in detail", "Ownership history", "Sends requests to register or update", "Cannot change the register itself"]),
+      ("Clerk", "Maintains the register", ["Edits parcels and buildings", "Approves or rejects requests", "Manages owners and links accounts", "Assigns and changes ownership", "Created in the database only"])]
 for i, (h, sub, bl) in enumerate(lv):
     x = 0.6 + i * 3.1
     s.shape(x, 1.55, 2.8, 4.25, fill=TINT, r=0.15, name=f"{h} card")
@@ -138,6 +145,33 @@ for i, (h, sub, bl) in enumerate(lv):
 s.shape(0.6, 6.0, 12.13, 0.85, fill=MINT, r=0.12, name="Note band")
 s.text(0.85, 6.0, 11.6, 0.85, [P([("Roles are only user and clerk. ", {"bold": True}), ("“Owner” is a fact, not a role: the account is linked to an owner record. The role never comes from the registration request.", {})], 15, DEEP)], anchor="ctr", name="Note")
 s.footer(3); slides.append(s)
+
+# ------------------------------------------------------------------ use cases
+s = Slide(); s.title("Use cases: visitor and owner")
+for x, name, img, text in [(0.6, "Visitor", "uc_visitor", "No login: public search, register and log in."),
+                           (6.8, "Owner", "uc_owner", "An account linked to an owner: own properties, history and requests.")]:
+    s.shape(x, 1.5, 5.93, 5.35, fill=TINT, r=0.15, name=f"{name} card")
+    s.text(x + 0.25, 1.65, 5.4, 0.45, [P(name, 20, DEEP, True, font=HEAD)], anchor="ctr", name=f"{name} heading")
+    s.fit(img, x + 0.2, 2.2, 5.53, 3.8, f"Use case diagram: {name}")
+    s.text(x + 0.25, 6.15, 5.45, 0.6, [P(text, 14, MUTED)], name=f"{name} caption")
+s.footer(); slides.append(s)
+
+s = Slide(); s.title("Use cases: clerk")
+s.fit("uc_clerk", 0.6, 1.4, 5.6, 5.5, "Use case diagram: Clerk", align="l")
+for i, (h, b) in enumerate([("Register", "Registers and edits parcels and buildings, and reviews requests."),
+                            ("Owners and accounts", "Manages persons and companies, and links an account to an owner record."),
+                            ("Ownership", "Assigns and changes ownership. The previous period is closed, so the history stays.")]):
+    callout(s, 7.0, 1.7 + i * 1.65, 5.7, h, b, hsize=19, bsize=16)
+s.footer(); slides.append(s)
+
+s = Slide(); s.title("How a visitor becomes an owner")
+s.fit("act_become_owner", 0.6, 1.4, 7.4, 5.5, "Activity diagram with swimlanes: a visitor becomes an owner", align="l")
+for i, t in enumerate(["Register an account with an email and a password.", "Take the identity and property documents to the clerk.",
+                       "The clerk verifies them and links the account to the owner record.", "After the next login, My properties shows what they own."]):
+    y = 1.7 + i * 1.3
+    badge(s, 8.5, y + 0.02, i + 1, 0.46, size=15)
+    s.text(9.15, y, 3.6, 1.2, [P(t, 16, INK)], name=f"Step {i+1}")
+s.footer(); slides.append(s)
 
 # 4 ------------------------------------------------------------------ architecture
 s = Slide(); s.title("Three tiers, one REST API")
@@ -157,8 +191,11 @@ for i, (h, b) in enumerate([("Owner", "One concept for a person or a company: ex
     callout(s, 9.55, 1.6 + i * 1.65, 3.2, h, b)
 s.footer(5); slides.append(s)
 
+picture_slide("States: an account and an ownership period", "state_account_ownership",
+              "An account goes from registered to linked to an owner; an ownership period is open until it gets an end date.", "State machine diagrams for an account and an ownership period")
+
 # 6 ------------------------------------------------------------------ database
-s = Slide(); s.title("The database: 10 tables in PostgreSQL 17")
+s = Slide(); s.title("The register: 10 tables in PostgreSQL 17")
 s.fit("d3c_database_er", 0.6, 1.5, 8.7, 5.1, "Entity-relationship diagram of the 10 database tables")
 for i, (h, b) in enumerate([("No overlaps", "An exclusion constraint stops two periods of one owner on one property from overlapping."),
                             ("History is safe", "Foreign keys use RESTRICT, so a property with history cannot be deleted."),
@@ -244,6 +281,36 @@ for i, (h, b) in enumerate([("Until 2024-02-29", "Ion Popescu owns 100% of parce
     callout(s, 9.4, 1.6 + i * 1.65, 3.35, h, b, hsize=16)
 s.footer(13); slides.append(s)
 
+# ------------------------------------------------------------------ requests
+s = Slide(); s.title("Requests: the owner sends, the clerk decides")
+s.fit("state_request", 0.6, 1.5, 8.4, 4.6, "State diagram of a request: pending, then approved, rejected or cancelled", align="l")
+for i, (h, b) in enumerate([("Send", "The owner sends the data to register or update a parcel or a building."),
+                            ("Review", "A clerk compares it with the register, then approves or rejects it. A rejection needs a reason."),
+                            ("Apply", "Only an approval changes the register.")]):
+    badge(s, 9.3, 1.72 + i * 1.65, i + 1, 0.46, size=15)
+    callout(s, 9.95, 1.65 + i * 1.65, 2.8, h, b, hsize=17, bsize=14)
+s.text(0.6, 6.4, 12.1, 0.45, [P("The request tables are in the database. The application code for requests is not written yet.", 14, MUTED)], name="Caption")
+s.footer(); slides.append(s)
+
+s = Slide(); s.title("Requests: two more tables")
+s.fit("d3e_requests_er", 0.6, 1.4, 8.4, 5.5, "ER diagram of parcel_request and building_request", align="l")
+for i, (h, b) in enumerate([("Kept apart", "Proposed values wait in parcel_request and building_request, not in the register."),
+                            ("Checked by the database", "Valid sizes and floors, a reviewer for every decision, and a reason for every rejection."),
+                            ("History", "Decided requests are kept: who sent what, and who decided.")]):
+    callout(s, 9.35, 1.65 + i * 1.65, 3.4, h, b, hsize=17, bsize=14)
+s.footer(); slides.append(s)
+
+picture_slide("Requests: who talks to whom", "d5e_seq_request", "On approval, the register and the request status change in one transaction.", "Sequence diagram for sending and reviewing a request")
+
+s = Slide(); s.title("Requests: screens (mock-ups)")
+for x, h, img, b in [(0.6, "Owner: send an update", "ui_owner_request", "The cadastral number is fixed. Earlier requests show the clerk\u2019s note."),
+                     (6.8, "Clerk: review", "ui_clerk_requests", "The register and the requested values side by side, with the changes marked.")]:
+    s.shape(x, 1.5, 5.93, 5.4, fill=TINT, r=0.15, name=f"{h} card")
+    s.text(x + 0.25, 1.62, 5.4, 0.45, [P(h, 18, DEEP, True)], anchor="ctr", name=f"{h} heading")
+    s.fit(img, x + 0.2, 2.15, 5.53, 3.95, f"Mock-up: {h}")
+    s.text(x + 0.25, 6.2, 5.45, 0.6, [P(b, 13, MUTED)], name=f"{h} caption")
+s.footer(); slides.append(s)
+
 # 14 ----------------------------------------------------------------- screens
 s = Slide(); s.title("Screens (mock-ups)")
 screens = [("ui_public_search", "Public search", "Visitors search parcels and buildings. Results show only owned or not owned."),
@@ -257,6 +324,17 @@ for i, (img, h, b) in enumerate(screens):
     s.text(x + 3.65, y + 0.25, 2.15, 2.1, [P(h, 16, DEEP, True, after=4), P(b, 13, MUTED)], name=f"{h} caption")
 s.footer(14); slides.append(s)
 
+# ------------------------------------------------------------------ account screens
+s = Slide(); s.title("Log in, register and menus (mock-ups)")
+for i, (img, h, b) in enumerate([("ui_register", "Register", "Anyone can create an account. It starts as a user."),
+                                 ("ui_login_error", "Failed log in", "One message for a wrong email or a wrong password."),
+                                 ("ui_menus", "Menu by user", "Each kind of user sees its own menu. The server still checks every request.")]):
+    x = 0.6 + i * 4.1
+    s.shape(x, 1.55, 3.93, 5.05, fill=TINT, r=0.15, name=f"{h} card")
+    s.fit(img, x + 0.1, 1.75, 3.73, 3.2, f"Mock-up: {h}")
+    s.text(x + 0.25, 5.15, 3.45, 1.3, [P(h, 18, DEEP, True, after=4), P(b, 14, MUTED)], name=f"{h} caption")
+s.footer(); slides.append(s)
+
 # 14b ---------------------------------------------------------------- planned: parcel plan view
 s = Slide(); s.title("Planned: a graphical view of the parcel")
 s.fit("ui_parcel_plan", 0.6, 1.4, 7.0, 5.3, "Mock-up of the planned plan view: one parcel drawn with the buildings on it", align="l")
@@ -268,26 +346,45 @@ for i, (h, b) in enumerate([("What it shows", "One parcel drawn as a shape, with
     callout(s, 8.1, 2.2 + i * 1.6, 4.6, h, b, hsize=17, bsize=14)
 s.footer(15); slides.append(s)
 
-# 15 ----------------------------------------------------------------- status (dark)
-s = Slide(DEEP, dark=True); s.title("Where we are and what comes next", WHITE)
-cols = [("Done", AMBER, DEEP, ["PostgreSQL schema: 10 tables, constraints and lookup data, saved in docs/sql",
-                              "Docker setup for the database and pgAdmin",
-                              "Analysis and design document with all diagrams",
-                              "Backend: ConnectionFactory, models, repository interfaces and exceptions",
-                              "First commit on GitHub"]),
-        ("Next", MINT, DEEP, ["JdbcParcelRepository: insert, update, delete and the lookups",
-                              "HikariCP and the first Javalin endpoints",
-                              "BCrypt login and role checks",
-                              "Angular screens, public search first",
-                              "Graphical plan view of a parcel with its buildings",
-                              "Database hardening: limited app role, audit columns"])]
-for i, (h, fc, tc, items) in enumerate(cols):
-    x = 0.6 + i * 6.2
-    s.shape(x, 1.6, 5.93, 5.0, fill="164B4B", r=0.15, name=f"{h} card")
-    s.shape(x + 0.3, 1.9, 1.3, 0.45, fill=fc, r=0.22, name=f"{h} chip")
-    s.text(x + 0.3, 1.9, 1.3, 0.45, [P(h, 15, tc, True, align="c")], anchor="ctr", name=f"{h} chip text")
-    s.text(x + 0.3, 2.65, 5.35, 3.9, [P(t, 18, WHITE, bullet=True, after=10, bcolor=AMBER) for t in items], name=f"{h} list")
+# 14c ---------------------------------------------------------------- planned: bird's-eye map
+s = Slide(); s.title("Planned: a bird's-eye view of the register")
+s.fit("ui_parcel_map", 0.6, 1.4, 7.0, 5.3, "Mock-up of the planned map: street map with parcel boundaries drawn on top, coloured owned or not owned", align="l")
+s.shape(8.1, 1.55, 1.1, 0.34, fill=AMBER, r=0.17, name="Planned chip")
+s.text(8.1, 1.55, 1.1, 0.34, [P("Planned", 12, DEEP, True, align="c")], anchor="ctr", name="Planned chip text")
+for i, (h, b) in enumerate([("Many parcels at once", "Each parcel is a shape, coloured owned or not owned. Search and the status filter narrow what is shown."),
+                            ("From the map to the plan", "A click selects a parcel and shows its details. From there the plan view opens, with the buildings on it."),
+                            ("To decide", "A real map: a map library such as Leaflet with street tiles underneath, and each parcel's boundary stored as coordinates and drawn on top.")]):
+    callout(s, 8.1, 2.2 + i * 1.6, 4.6, h, b, hsize=17, bsize=14)
 s.footer(16); slides.append(s)
+
+# ----------------------------------------------------------------- future features (dark)
+s = Slide(DEEP, dark=True); s.title("Features that might come later", WHITE)
+future = [("Map views", "The plan view of a parcel and the bird\u2019s-eye map, on stored boundary coordinates."),
+          ("Document uploads", "Deeds and survey plans attached to a request."),
+          ("Meters and readings", "Meters attached to buildings, with their readings over time."),
+          ("Audit log", "A record of who changed what, and when."),
+          ("Account emails", "Email confirmation at registration and password reset."),
+          ("Extracts and reports", "Printable extracts for a property, and reports on the register.")]
+for i, (h, body) in enumerate(future):
+    x, y = 0.6 + (i % 3) * 4.15, 1.6 + (i // 3) * 2.65
+    s.shape(x, y, 3.9, 2.4, fill="164B4B", r=0.15, name=f"{h} card")
+    badge(s, x + 0.25, y + 0.25, i + 1, 0.46, size=15)
+    s.text(x + 0.9, y + 0.2, 2.85, 0.56, [P(h, 18, WHITE, True)], anchor="ctr", name=f"{h} heading")
+    s.text(x + 0.25, y + 1.0, 3.4, 1.2, [P(body, 16, "C9E3DF")], name=f"{h} text")
+s.footer(); slides.append(s)
+
+# ----------------------------------------------------------------- appendix
+s = Slide(DEEP, dark=True)
+s.text(0.8, 2.6, 11.7, 1.1, [P("Appendix", 54, WHITE, True, font=HEAD)], anchor="ctr", title=True, name="Title")
+s.text(0.8, 3.9, 11.7, 0.8, [P("More flows, sequences and structure diagrams", 22, "C9E3DF")], name="Subtitle")
+s.footer(); slides.append(s)
+picture_slide("Flow: log in", "d2a_login", "The password is checked against its stored BCrypt hash.", "Flow chart for logging in")
+picture_slide("Flow: search the register", "d2c_search", "What the result shows depends on who is searching.", "Flow chart for searching the register")
+picture_slide("Sequence: log in", "d5a_seq_login", "Success returns a token and the role; failure returns 401 Unauthorized.", "Sequence diagram for logging in")
+picture_slide("Sequence: view the ownership history", "d5c_seq_ownership_history", "The service checks that the parcel belongs to the logged-in owner; otherwise 403 Forbidden.", "Sequence diagram for viewing the ownership history")
+picture_slide("Package diagram", "pkg_packages", "Java packages of the backend, Angular modules of the frontend and their dependencies.", "Package diagram")
+picture_slide("Component diagram", "cmp_components", "Deployable components, connected by REST and JSON, and by JDBC.", "Component diagram")
+picture_slide("Communication diagram: register a parcel", "com_register_parcel", "The register-a-parcel scenario as numbered messages between objects.", "Communication diagram for registering a parcel")
 
 # ----------------------------------------------------------------- package parts
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '

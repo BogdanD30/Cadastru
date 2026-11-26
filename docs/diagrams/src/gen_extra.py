@@ -21,13 +21,16 @@ def usecase_diagram(name, actor, ucs, sub=None):
         S.add(f'<ellipse cx="402" cy="{y}" rx="158" ry="21" fill="#EAF1FB" stroke="{C["proc_s"]}" stroke-width="1.5"/>')
         S.text(402, y+4.5, u, 12.5, "middle", False, INK, maxw=290)
     stick(S, 62, yc, actor)
-    if sub: S.text(62, yc+80, sub, 11, "middle", False, MUTED, True)
+    if sub:
+        words = sub.split(); half = (len(words) + 1) // 2
+        for i, line in enumerate((" ".join(words[:half]), " ".join(words[half:]))):
+            S.text(62, yc+80+i*14, line, 11, "middle", False, MUTED, True)
     return export(S, name, BUILD)
 
 def usecases():
     usecase_diagram("uc_visitor", "Visitor", ["Search parcels and buildings (public view)", "Register account", "Log in"])
-    usecase_diagram("uc_owner", "Owner", ["Log in", "Log out", "Search register (own details)", "View my properties", "View property details", "View ownership history"], "(account linked to an owner)")
-    usecase_diagram("uc_clerk", "Clerk", ["Log in", "Log out", "Register parcel", "Edit parcel", "Register building", "Edit building", "Manage owner", "Link account to owner", "Assign / change ownership", "Search register", "View ownership history"])
+    usecase_diagram("uc_owner", "Owner", ["Log in", "Log out", "Search register (own details)", "View my properties", "View property details", "View ownership history", "Send a request (new or update)", "Follow or cancel my requests"], "(account linked to an owner)")
+    usecase_diagram("uc_clerk", "Clerk", ["Log in", "Log out", "Register parcel", "Edit parcel", "Register building", "Edit building", "Manage owner", "Link account to owner", "Assign / change ownership", "Search register", "View ownership history", "Review requests"])
 
 # ---------------------------------------------------------------- activity (swimlanes)
 def activity():
@@ -238,13 +241,13 @@ def mockups():
     field(S, 175, 160, 250, "Email", "ion@example.com"); field(S, 175, 212, 250, "Password", "********"); button(S, 175, 262, 250, "Log in")
     S.text(300, 312, "No account yet?  Register", 11.5, "middle", False, C["nav"])
     export(S, "ui_login", BUILD)
-    S = Svg(600, 470); window(S, "", "https://cadastru.example/my-properties"); navbar(S, ["Search", "My properties", "Log out"], "My properties", "owner: Ion Popescu")
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/my-properties"); navbar(S, ["Search", "My properties", "My requests", "Log out"], "My properties", "Ion Popescu")
     S.text(30, 112, "My properties", 16, "start", True, INK)
     table(S, 30, 128, ["Cadastral no.", "Address", "Type", "Share"], [["100234", "Str. Florilor 5", "Parcel", "40 %"], ["100234-C1", "Str. Florilor 5", "House", "40 %"]], [110, 190, 110, 120])
     S.rect(30, 238, 530, 210, "#F9FAFB", "#D1D5DB", 1.2, 6); S.text(44, 262, "Ownership history: parcel 100234", 13, "start", True, INK)
     table(S, 44, 274, ["Owner", "Share", "Price", "From", "To"], [["Ion Popescu", "100 %", "40 000", "2019-05-10", "2024-02-29"], ["Delta Build SRL", "60 %", "39 000", "2024-03-01", "current"], ["Ion Popescu", "40 %", "16 000", "2024-03-01", "current"]], [150, 70, 80, 100, 90])
     export(S, "ui_owner", BUILD)
-    S = Svg(600, 470); window(S, "", "https://cadastru.example/clerk/parcels/new"); navbar(S, ["Parcels", "Buildings", "Owners", "Ownership", "Log out"], "Parcels", "clerk")
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/clerk/parcels/new"); navbar(S, ["Parcels", "Buildings", "Owners", "Ownership", "Requests", "Log out"], "Parcels")
     S.text(30, 112, "Register a parcel", 16, "start", True, INK)
     field(S, 30, 136, 240, "Cadastral number *", "100234"); field(S, 290, 136, 270, "Address *", "Str. Florilor 5, Cluj-Napoca")
     field(S, 30, 200, 240, "Size (m2) *", "450.00"); field(S, 290, 200, 270, "Land use *", "Residential", True)
@@ -277,6 +280,84 @@ def parcel_plan():
         S.text(395, 363+i*19, t, 11, "start", False, (C["nav"] if i == 3 else INK), maxw=178)
     return export(S, "ui_parcel_plan", BUILD)
 
+def parcel_map():
+    """Planned screen: bird's-eye map of many parcels (public view). Drawn like a web map: base layer with roads and
+    building footprints, parcel boundaries as semi-transparent shapes on top, zoom buttons and a scale bar."""
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/map"); navbar(S, ["Search", "Map", "Log in", "Register"], "Map")
+    S.text(30, 106, "Register map  \u00b7  bird's-eye view", 16, "start", True, INK)
+    field(S, 30, 120, 200, "Address", "Str. Florilor"); field(S, 245, 120, 130, "Status", "All", True); button(S, 392, 126, 90, "Search")
+    CX, CY, CW, CH = 30, 168, 395, 266
+    S.add(f'<clipPath id="mapclip"><rect x="{CX}" y="{CY}" width="{CW}" height="{CH}" rx="6"/></clipPath><g clip-path="url(#mapclip)">')
+    S.rect(CX, CY, CW, CH, "#EEF1EA", "#EEF1EA", 0, 0)
+    road = lambda d, w: (S.add(f'<path d="{d}" stroke="#C3C9D0" stroke-width="{w+3}" fill="none" stroke-linecap="round"/>'), S.add(f'<path d="{d}" stroke="#FFFFFF" stroke-width="{w}" fill="none" stroke-linecap="round"/>'))
+    road("M20,297 L435,291", 15); road("M214,160 L219,444", 15)
+    owned, free = ("#8DB4E8", C["proc_s"]), ("#8FD0A8", C["ok_s"])
+    P = [("100233", True, [(64,178),(112,176),(114,232),(66,234)]), ("100234", True, [(42,238),(150,236),(148,284),(44,284)]),
+         ("100236", False, [(154,236),(200,236),(200,284),(152,284)]), ("100232", True, [(118,176),(200,178),(198,232),(120,232)]),
+         ("100301", True, [(226,178),(310,176),(308,236),(228,236)]), ("100302", True, [(314,176),(418,178),(416,236),(312,236)]),
+         ("100303", False, [(228,240),(330,240),(328,284),(226,284)]), ("100304", True, [(334,240),(418,240),(416,284),(332,284)]),
+         ("100410", False, [(40,312),(120,312),(122,370),(42,372)]), ("100411", True, [(126,312),(200,312),(198,370),(124,370)]),
+         ("100412", True, [(42,376),(200,376),(198,428),(44,428)]), ("100417", True, [(226,312),(340,312),(338,372),(228,372)]),
+         ("100418", False, [(344,312),(418,312),(416,372),(346,372)]), ("100419", True, [(228,378),(418,378),(416,428),(230,428)])]
+    for nr, own, pts in P:
+        cx, cy = sum(x for x, _ in pts)/4, sum(y for _, y in pts)/4
+        if nr == "100234": fps = [(cx-30, cy-14, 34, 26), (cx+12, cy+2, 20, 14)]
+        else: fps = [(cx-14, cy-10, 28, 20)]
+        for x, y, w, h in fps: S.rect(x, y, w, h, "#C9CED4", "#B3B9C0", 1, 1)
+    for nr, own, pts in P:
+        fill, st = owned if own else free; sel = nr == "100234"
+        S.add(f'<polygon points="{" ".join(f"{x},{y}" for x, y in pts)}" fill="{fill}" fill-opacity="0.45" stroke="{"#B7791F" if sel else st}" stroke-width="{3 if sel else 1.6}" stroke-linejoin="round"/>')
+    for nr, own, pts in P:
+        S.text(sum(x for x, _ in pts)/4, min(y for _, y in pts)+13, nr, 9.5, "middle", nr == "100234", INK, maxw=60)
+    S.text(110, 298, "Str. Florilor", 9.5, "middle", False, MUTED); S.text(320, 296, "Str. Mare", 9.5, "middle", False, MUTED)
+    S.add('</g>')
+    S.rect(36, 174, 24, 50, "#FFFFFF", "#9CA3AF", 1.2, 4); S.line(36, 199, 60, 199, "#9CA3AF", 1)
+    S.text(48, 192, "+", 15, "middle", True, INK); S.text(48, 217, "\u2212", 15, "middle", True, INK)
+    S.rect(332, 417, 90, 14, "#FFFFFF", "#E5E7EB", 1, 2, op=0.85); S.text(377, 427.5, "Map data (example)", 8.5, "middle", False, MUTED)
+    S.line(66, 421, 116, 421, INK, 2); S.line(66, 417, 66, 425, INK, 2); S.line(116, 417, 116, 425, INK, 2); S.text(91, 414, "50 m", 9.5, "middle", False, INK)
+    S.text(440, 184, "Legend", 13, "start", True, INK)
+    S.rect(440, 194, 14, 14, owned[0], owned[1], 1.2, 2, op=0.6); S.text(460, 206, "Owned", 11.5, "start", False, INK)
+    S.rect(440, 216, 14, 14, free[0], free[1], 1.2, 2, op=0.6); S.text(460, 228, "Not owned", 11.5, "start", False, INK)
+    S.rect(440, 246, 14, 14, "#FFFFFF", "#B7791F", 2.4, 2); S.text(460, 258, "Selected", 11.5, "start", False, INK)
+    S.rect(435, 276, 145, 158, "#FFFFFF", "#B7791F", 1.6, 6); S.text(443, 296, "Parcel 100234", 12, "start", True, INK, maxw=130)
+    for i, tt in enumerate(["Str. Florilor 5", "Residential, 450.00 m2", "2 buildings", "Status: owned"]):
+        S.text(443, 318+i*19, tt, 11, "start", False, INK, maxw=132)
+    S.text(443, 410, "Open plan view", 11, "start", False, C["nav"])
+    return export(S, "ui_parcel_map", BUILD)
+
+def account_screens():
+    """Register screen, failed log in, and the menu each kind of user sees."""
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/register"); navbar(S, ["Search", "Log in", "Register"], "Register")
+    S.rect(150, 100, 300, 336, "#FFFFFF", "#D1D5DB", 1.4, 8); S.text(300, 130, "Create an account", 17, "middle", True, INK)
+    field(S, 175, 156, 250, "Email", "ion@example.com"); field(S, 175, 208, 250, "Password", "********"); field(S, 175, 260, 250, "Confirm password", "********")
+    button(S, 175, 314, 250, "Create account")
+    S.text(300, 368, "Already have an account?  Log in", 11.5, "middle", False, C["nav"])
+    S.text(300, 398, "A new account starts as a user.", 11, "middle", False, MUTED); S.text(300, 415, "A clerk can later link it to an owner.", 11, "middle", False, MUTED)
+    export(S, "ui_register", BUILD)
+
+    S = Svg(600, 470); window(S, "", "https://cadastru.example/login"); navbar(S, ["Search", "Log in", "Register"], "Log in")
+    S.rect(150, 100, 300, 300, "#FFFFFF", "#D1D5DB", 1.4, 8); S.text(300, 130, "Log in", 17, "middle", True, INK)
+    S.rect(175, 146, 250, 34, "#FDECEC", C["err_s"], 1.2, 5); S.text(300, 168, "Wrong email or password.", 12, "middle", True, C["err_s"])
+    field(S, 175, 204, 250, "Email", "ion@example.com"); field(S, 175, 256, 250, "Password", ""); button(S, 175, 314, 250, "Log in")
+    S.text(300, 374, "No account yet?  Register", 11.5, "middle", False, C["nav"])
+    S.text(300, 428, "The message does not say which of the two is wrong.", 11, "middle", False, MUTED, True)
+    export(S, "ui_login_error", BUILD)
+
+    S = Svg(600, 470); window(S, "", "https://cadastru.example")
+    menus = [("Visitor (not logged in)", ["Search", "Log in", "Register"], None),
+             ("User (logged in, not linked)", ["Search", "My requests", "Log out"], "ion@example.com"),
+             ("Owner", ["Search", "My properties", "My requests", "Log out"], "owner: Ion Popescu"),
+             ("Clerk", ["Parcels", "Buildings", "Owners", "Ownership", "Requests", "Log out"], "clerk")]
+    for i, (who, items, role) in enumerate(menus):
+        y = 62 + i*100
+        S.text(30, y+8, who, 13, "start", True, INK)
+        S.rect(30, y+20, 540, 40, C["nav"], C["nav"], 1, 5); S.text(44, y+45, "Cadastru", 14, "start", True, "#FFFFFF")
+        x = 564
+        for item in reversed(items):
+            w = tw(item, 11.5) + 14; x -= w; S.text(x+w/2, y+45, item, 11.5, "middle", False, "#FFFFFF"); x -= 3
+        if role: S.text(122, y+45, role, 10, "start", False, "#BFD4EE", maxw=104)
+    export(S, "ui_menus", BUILD)
+
 if __name__ == "__main__":
-    for f in (usecases, activity, states, packages, components, communication, mockups, parcel_plan):
+    for f in (usecases, activity, states, packages, components, communication, mockups, parcel_plan, parcel_map, account_screens):
         r = f(); print(f.__name__, "ok")

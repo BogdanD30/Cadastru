@@ -1,9 +1,10 @@
 """Builds docs/Analysis_Design_Cadastru.docx following the structure of T_SWDP_Analysis&Design_Template_Engl."""
 import zipfile, struct, os
 from xml.sax.saxutils import escape as esc
-BUILD = os.environ.get("BUILD", "/private/tmp/claude-501/-Users-dindiliganbogdan-Project-Cadastru/83778627-cef0-4add-bc92-88247cfbe8f3/scratchpad/build")
-OUT = os.environ.get("OUT", "/Users/dindiliganbogdan/Project_Cadastru/docs/Analysis_Design_Cadastru.docx")
-EMU = 914400; STUDENT = "Dindiligan Bogdan"; PROJECT = "Cadastru"; DATE = "11.11.2026"
+HERE = os.path.dirname(os.path.abspath(__file__))
+BUILD = os.environ.get("BUILD", os.path.normpath(os.path.join(HERE, "..")))
+OUT = os.environ.get("OUT", os.path.normpath(os.path.join(HERE, "..", "..", "Analysis_Design_Cadastru_v3.docx")))
+EMU = 914400; STUDENT = "Dindiligan Bogdan"; PROJECT = "Cadastru"; DATE = "26.11.2026"
 body, rels, media = [], [], []; nfig = [0]; did = [200]
 
 def png_size(p):
@@ -62,7 +63,7 @@ LW, LH = 10.0, 4.5      # landscape image box
 
 # ================= front page =================
 P("Versions:", b=True, after=60)
-table([1500, 1300, 2200, 3600], [["Date", "Versiune", "Autor", "Comentarii"], [DATE, "0.1", STUDENT, "Initial draft: all sections filled in"], ["", "", "", ""]])
+table([1500, 1300, 2200, 3600], [["Date", "Versiune", "Autor", "Comentarii"], ["11.11.2026", "0.1", STUDENT, "Initial draft: all sections filled in"], ["25.11.2026", "0.2", STUDENT, "Diagrams and text updated to the code; planned plan view and map added"], [DATE, "0.3", STUDENT, "Requests added: owners send data, clerks approve or reject"]])
 body.append(para("", runs=run(f"Analysis & Design for {PROJECT}", b=True, u=True, sz=40), align="center", before=240, after=200))
 P("Continut:", b=True, after=80)
 for n, t in enumerate(["General Presentation", "Theoretical Fundamentals", "IT Technology (which will be implemented)", "Functionalities", "Actors and related access rights", "Use Case Diagrams", "System Architecture", "Design (UML Diagrams)", "Operation Mode (Operation Guide, including screen-shots)", "Portability"], 1):
@@ -79,13 +80,13 @@ bullets(["Keep one consistent, searchable register of parcels, buildings and own
          "Protect the data: the database refuses invalid data even if the application has a bug.",
          "Build the system with plain Java, Angular and PostgreSQL, so that the design patterns and the SQL stay visible."])
 H2("1.3 Users")
-P("Three kinds of users work with the system: visitors, who can search the register without logging in and see only whether a parcel or building is owned; owners, who have an account linked to an owner record and see their own properties in detail; and clerks, who maintain the register. They are described in section 5.")
+P("Three kinds of users work with the system: visitors, who can search the register without logging in and see only whether a parcel or building is owned; owners, who have an account linked to an owner record and see their own properties in detail; and clerks, who maintain the register. Registered users and owners can also send requests, which a clerk approves or rejects. They are described in section 5.")
 H2("1.4 Current status")
 table([2800, 6800], [["Part", "Status"],
     ["Requirements and use cases", "Written (System Requirements document: actors, use cases, glossary)."],
-    ["Database", "Designed, created and tested in PostgreSQL 17 (10 tables, constraints, indexes, sample lookup data)."],
-    ["Design documentation", "This document: architecture, UML diagrams and UI mock-ups."],
-    ["Backend (Java)", "Project skeleton only. Handlers, services and repositories are still to be implemented."],
+    ["Database", "Designed, created and tested in PostgreSQL 17 (12 tables, including the two request tables, with constraints, indexes and lookup data). The schema, the seed data and the requests are saved as SQL scripts."],
+    ["Design documentation", "This document: architecture, UML diagrams and UI mock-ups, including the planned plan view and map."],
+    ["Backend (Java)", "In progress: ConnectionFactory, the models Parcel and LandUse, the repository interfaces and the exceptions are written. The JDBC repositories, services and handlers are still to be implemented."],
     ["Frontend (Angular)", "Not started. Screens are designed as mock-ups (section 9)."]])
 
 # ================= 2 =================
@@ -102,11 +103,12 @@ H2("2.3 Layered architecture and REST")
 P("The backend is split into handler, service and repository layers. Handlers translate HTTP requests into calls, services contain the business rules, and repositories talk to the database. The frontend communicates with the backend through a REST API that exchanges JSON. Each layer depends only on the layer below it, which keeps the code testable and easy to change.")
 H2("2.4 Object-oriented design and design patterns")
 bullets([("SOLID. ", "Single responsibility per class, services depend on interfaces and not on JDBC classes, and new behaviour is added by extension."),
-         ("Repository. ", "An interface per entity hides how the data is stored (ParcelRepository, implemented by JdbcParcelRepository)."),
-         ("Singleton. ", "One shared connection pool for the whole application (ConnectionPool)."),
+         ("Repository. ", "A generic interface Repository<T> holds the operations every entity shares (insert, update, delete, findById, findAll). An interface per entity adds its own lookups (ParcelRepository) and is implemented by a JDBC class (JdbcParcelRepository)."),
+         ("Singleton. ", "One shared way to get a database connection (ConnectionFactory, a holder-class Singleton). A HikariCP pool is planned behind it."),
          ("Factory. ", "One place that creates and wires the repositories (RepositoryFactory)."),
          ("Builder. ", "Step-by-step construction of objects with many fields (ParcelBuilder)."),
-         ("DTO. ", "Separate objects for the API so that internal classes are not exposed (ParcelDto).")])
+         ("DTO. ", "Separate objects for the API so that internal classes are not exposed (ParcelDto)."),
+         ("Exceptions. ", "NotFoundException and RepositoryException are unchecked. The repository catches the SQLException and rethrows it as a RepositoryException, so the service layer never depends on SQL.")])
 H2("2.5 Security fundamentals")
 bullets(["Authentication with an email and a password. Passwords are stored only as BCrypt hashes.",
          "Role-based access control. The role comes from the server and never from the registration request. Access to data is checked in the service layer, not only in the interface.",
@@ -122,9 +124,9 @@ table([1500, 2600, 3900, 1600], [["Layer", "Technology", "Role", "Status"],
     ["Database", "btree_gist extension", "Exclusion constraint on ownership date ranges.", "Implemented"],
     ["Infrastructure", "Docker, Docker Compose", "Runs the database and pgAdmin the same way on every machine.", "Implemented"],
     ["Tools", "pgAdmin", "Browser tool for tables, queries and ER diagrams.", "Implemented"],
-    ["Backend", "Java 21 (plain Java)", "Application language; no Spring framework.", "Skeleton"],
+    ["Backend", "Java 21 (plain Java)", "Application language; no Spring framework.", "In progress"],
     ["Backend", "Javalin", "Small HTTP and routing library on top of Jetty.", "Planned"],
-    ["Backend", "JDBC + PostgreSQL driver", "Data access with PreparedStatement.", "Planned"],
+    ["Backend", "JDBC + PostgreSQL driver", "Data access with PreparedStatement.", "In progress"],
     ["Backend", "HikariCP", "Connection pool (Singleton).", "Planned"],
     ["Backend", "Jackson", "JSON for the REST API.", "Planned"],
     ["Backend", "BCrypt library", "Password hashing.", "Planned"],
@@ -146,15 +148,20 @@ table([700, 4500, 2000, 1500], [["ID", "Functionality", "Actor", "Priority"],
     ["F8", "Link an account to an owner record.", "Clerk", "MVP"],
     ["F9", "Assign and change ownership: share, price, start date, co-owners, history.", "Clerk", "MVP"],
     ["F10", "Search the whole register with all details.", "Clerk", "MVP"],
-    ["F11", "Data integrity rules in the database and in the service.", "System", "MVP"]], sz=18)
-P("Planned for later: a map view of the parcels (PostGIS and Leaflet), a request workflow where an owner asks a clerk to register a building, meters and readings for buildings, an audit log of who changed what, email confirmation and password reset, extracts and reports, versioned database migrations and backups.", before=80)
+    ["F11", "Data integrity rules in the database and in the service.", "System", "MVP"],
+    ["F12", "Graphical plan view of one parcel with the buildings on it.", "Visitor, Owner, Clerk", "Later"],
+    ["F13", "Bird's-eye map of many parcels, with search and a status filter.", "Visitor, Owner, Clerk", "Later"],
+    ["F14", "Send a request to register or update a parcel or a building.", "User, Owner", "MVP"],
+    ["F15", "Follow my requests and cancel a pending one.", "User, Owner", "MVP"],
+    ["F16", "Review requests: approve, or reject with a reason.", "Clerk", "MVP"]], sz=18)
+P("Planned for later: the graphical views F12 and F13 (mock-ups in section 9.3; they need the boundaries of the parcels stored as coordinates, for example with PostGIS, and a map library such as Leaflet), documents attached to requests, meters and readings for buildings, an audit log of who changed what, email confirmation and password reset, extracts and reports, versioned database migrations and backups.", before=80)
 P("Out of scope: the application has no legal value and does not replace an official land register.")
 
 # ================= 5 =================
 H1("5. Actors and related access rights", pbb=True)
 bullets([("Visitor. ", "Anyone without a login. Searches the register and sees only whether a parcel or building is owned."),
-         ("User. ", "A registered account that is not yet linked to an owner. Sees the same as a visitor."),
-         ("Owner. ", "An account linked to an owner record (a person or a company). Sees the details and the ownership history of their own properties. Read-only."),
+         ("User. ", "A registered account that is not yet linked to an owner. Sees the same as a visitor, and can send a request to register a new parcel."),
+         ("Owner. ", "An account linked to an owner record (a person or a company). Sees the details and the ownership history of their own properties. Cannot change the register, but sends requests to register or update a parcel or a building."),
          ("Clerk. ", "An employee who maintains the register. Has full access. Clerk accounts are created in the database, never through public registration.")])
 P("“Owner” is not a role. The role of an account is user or clerk, and an account is an owner when it is linked to an owner record. A person or a company can own property without having an account.", before=60)
 table([3600, 1400, 1400, 1400, 1400], [["Capability", "Visitor", "User", "Owner", "Clerk"],
@@ -166,7 +173,11 @@ table([3600, 1400, 1400, 1400, 1400], [["Capability", "Visitor", "User", "Owner"
     ["Register and edit parcels and buildings", "No", "No", "No", "Yes"],
     ["Manage owners", "No", "No", "No", "Yes"],
     ["Link accounts to owners", "No", "No", "No", "Yes"],
-    ["Assign and change ownership", "No", "No", "No", "Yes"]], sz=18)
+    ["Assign and change ownership", "No", "No", "No", "Yes"],
+    ["Send a request: new parcel", "No", "Yes", "Yes", "No"],
+    ["Request a new building on an owned parcel, or an update of an own property", "No", "No", "Yes", "No"],
+    ["Follow and cancel my requests", "No", "Yes", "Yes", "No"],
+    ["Approve or reject requests", "No", "No", "No", "Yes"]], sz=18)
 P("Access is enforced on the server. Hiding a menu item in the interface is not security: every endpoint checks the role and, for owners, that the data belongs to them.")
 
 # ================= 6 =================
@@ -191,12 +202,15 @@ table([700, 3200, 1500, 4200], [["ID", "Use case", "Actor", "Short description"]
     ["UC13", "Manage owner", "Clerk", "Creates or updates a person or a company as an owner."],
     ["UC14", "Link account to owner", "Clerk", "Links a registered account to an owner record."],
     ["UC15", "Assign / change ownership", "Clerk", "Records a new owner or share and closes the previous period."],
-    ["UC16", "Search register", "Clerk", "Searches the whole register with all details."]], sz=18)
+    ["UC16", "Search register", "Clerk", "Searches the whole register with all details."],
+    ["UC17", "Send a request", "User, Owner", "Sends the data to register or update a parcel or a building. A user can only ask for a new parcel."],
+    ["UC18", "Follow or cancel my requests", "User, Owner", "Shows the status and the clerk's note; cancels a pending request."],
+    ["UC19", "Review requests", "Clerk", "Compares a request with the register and approves or rejects it."]], sz=18)
 end_section("P")
 
 # ================= 7 (landscape) =================
 H1("7. System Architecture")
-P("The system is a three-tier web application. The Angular frontend runs in the browser and talks to the Java backend through a REST API with JSON. The backend is split into handler, service and repository layers and reaches PostgreSQL, which runs in Docker, through JDBC and a HikariCP connection pool.", keep=True)
+P("The system is a three-tier web application. The Angular frontend runs in the browser and talks to the Java backend through a REST API with JSON. The backend is split into handler, service and repository layers and reaches PostgreSQL, which runs in Docker, through JDBC. A ConnectionFactory opens the connections for now; a HikariCP pool is planned.", keep=True)
 fig("d1_architecture.png", "General system architecture", LW, LH-0.6)
 body.append(para("", pbb=True, after=0))
 H2("7.1 Deployment and responsibilities")
@@ -215,10 +229,10 @@ H2("8.1 Class diagrams")
 P("An Account has a role and may be linked to one Owner, who is a person or a company. Ownership classes connect an owner to a parcel or a building over time.", keep=True)
 fig("d3a_class_domain.png", "Class diagram: domain model", LW, LH-0.4)
 H3("Backend structure and design patterns", pbb=True)
-P("Handler → Service → Repository, with the patterns Repository, DTO, Builder, Factory and Singleton (shown for Parcel).", keep=True)
+P("Handler → Service → Repository, with the patterns Repository, DTO, Builder, Factory and Singleton (shown for Parcel). Repository<T> holds the shared operations and ParcelRepository adds the parcel lookups. Boxes marked planned are not coded yet; the exceptions are unchecked.", keep=True)
 fig("d3b_class_patterns.png", "Class diagram: backend structure and design patterns", LW, LH-0.2)
 H2("8.2 Database schema (ER diagram)", pbb=True)
-P("The ten tables as created in PostgreSQL, with keys, unique and optional columns and the rules enforced by the database.", keep=True)
+P("The ten tables of the register as created in PostgreSQL (the two request tables are in section 8.9), with keys, unique and optional columns and the rules enforced by the database.", keep=True)
 fig("d3c_database_er.png", "Database schema (ER diagram)", LW, LH)
 H2("8.3 Object diagram", pbb=True)
 P("A snapshot of real data: Ion Popescu owned 100% of parcel 100234 until 2024-02-29. Since 2024-03-01 Delta Build SRL holds 60% and Ion keeps 40%. Delta Build SRL also owns the building.", keep=True)
@@ -228,7 +242,7 @@ H3("Log in")
 P("The service loads the account, verifies the password hash and returns a token and the role, or a 401 error.", keep=True)
 fig("d5a_seq_login.png", "Sequence diagram: log in", LW, LH-0.5)
 H3("Register a parcel", pbb=True)
-P("The service checks the role, validates the data and checks that the cadastral number is new before saving. A duplicate ends with a 409 Conflict.", keep=True)
+P("The service checks the role, validates the data and looks the cadastral number up with findByCadastralNumber, which returns an Optional. An empty result means the number is new, so insert saves the parcel and returns it with the generated id. A duplicate ends with a 409 Conflict.", keep=True)
 fig("d5b_seq_register_parcel.png", "Sequence diagram: register a parcel", LW, LH-0.1)
 H3("View the ownership history", pbb=True)
 P("The service checks that the parcel belongs to the logged-in owner before returning its history; otherwise it answers 403 Forbidden.", keep=True)
@@ -248,10 +262,19 @@ fig("cmp_components.png", "Component diagram", LW, LH-0.5)
 H2("8.8 Communication diagram", pbb=True)
 P("The same scenario as the sequence diagram “Register a parcel”, shown as objects with numbered messages.", keep=True)
 fig("com_register_parcel.png", "Communication diagram: a clerk registers a parcel", LW, LH-0.6)
+H2("8.9 Requests", pbb=True)
+P("An owner sends the data of a parcel or a building to the clerk, to register it or to update it. The proposed values wait in parcel_request or building_request; the register changes only when a clerk approves.", keep=True)
+P("The database checks the proposed values (sizes, floors, year). An update names the property and never changes its cadastral number. A new request gets its parcel or building only when approved. An approval or a rejection has a reviewer and a time, and a rejection has a reason. One account has at most one pending update per property.")
+P("The Java service must check what the database does not: who may send what (a new parcel: any registered user or owner; a new building: only a current owner of the parcel; an update: only a current owner of the property); only a clerk reviews; only a pending request changes status and only its sender cancels it; on approval the register change and the status change run in one transaction. Approving a new parcel or building does not assign ownership: the clerk does that as a separate step.")
+fig("d3e_requests_er.png", "ER diagram: the two request tables", LW, LH-0.3)
+H3("States of a request", pbb=True)
+fig("state_request.png", "State machine diagram: a request", LW, LH-0.4)
+H3("Send and review a request", pbb=True)
+fig("d5e_seq_request.png", "Sequence diagram: send and review a request", LW, LH-0.1)
 end_section("L")
 
 # ================= 8.9 + 9 + 10 (portrait) =================
-H2("8.9 Activity diagram and flow charts")
+H2("8.10 Activity diagram and flow charts")
 P("The activity diagram shows who does what when a visitor becomes an owner. The flow charts show the logic of four operations. Diamonds are decisions, red boxes are error paths and green boxes are successful results.", keep=True)
 fig("act_become_owner.png", "Activity diagram with swimlanes: a visitor becomes an owner", PW, PH-0.5)
 H3("Flow chart: log in", pbb=True)
@@ -271,15 +294,24 @@ numbered(["Open the application and go to Search.", "Enter a cadastral number, a
 H3("Becoming an owner")
 numbered(["Register an account with an email and a password.", "Visit the clerk with an identity document and the documents about the property.", "The clerk verifies them, creates the owner record if needed and links the account to it.", "Log in again: My properties now lists the properties of the owner."])
 H3("Owner")
-numbered(["Log in and open My properties.", "Select a parcel or a building to see its details.", "Open the ownership history to see owners, shares, prices and dates. The data is read-only."])
+numbered(["Log in and open My properties.", "Select a parcel or a building to see its details.", "Open the ownership history to see owners, shares, prices and dates. The register itself is read-only for you.", "To register or change a parcel or a building, send a request with the data and a note. Follow its status under My requests."])
 H3("Clerk")
-numbered(["Log in with a clerk account.", "Register a parcel: cadastral number, address, size and land use. Then register the buildings on it.", "Create the owners (person or company) and link an account to an owner when the owner asks for access.", "Assign ownership: choose the property and the owner, enter the share, the price and the start date. To change an owner or a share, enter the new values with the new start date: the current period is closed the day before.", "Use Search to find any parcel or building with all its details."])
+numbered(["Log in with a clerk account.", "Register a parcel: cadastral number, address, size and land use. Then register the buildings on it.", "Create the owners (person or company) and link an account to an owner when the owner asks for access.", "Assign ownership: choose the property and the owner, enter the share, the price and the start date. To change an owner or a share, enter the new values with the new start date: the current period is closed the day before.", "Use Search to find any parcel or building with all its details.", "Open Requests, compare the requested values with the register and the documents, then approve, or reject with a reason."])
 H2("9.2 User interface design", pbb=True)
 P("The Angular application is not implemented yet. The screens below are mock-ups that show the intended interface. Screen-shots of the running application will replace them when the frontend is ready.", keep=True)
 fig("ui_public_search.png", "Mock-up: public search", 5.6, 3.9)
 fig("ui_login.png", "Mock-up: log in", 5.6, 3.0)
 fig("ui_owner.png", "Mock-up: owner, my properties and ownership history", 5.6, 4.4)
 fig("ui_clerk_parcel.png", "Mock-up: clerk, register a parcel", 5.6, 4.3)
+fig("ui_register.png", "Mock-up: register an account", 5.6, 4.4)
+fig("ui_login_error.png", "Mock-up: failed log in", 5.6, 4.4)
+fig("ui_menus.png", "Mock-up: the menu of each kind of user", 5.6, 4.4)
+fig("ui_owner_request.png", "Mock-up: owner, send an update request", 5.6, 4.4)
+fig("ui_clerk_requests.png", "Mock-up: clerk, review requests", 5.6, 4.4)
+H2("9.3 Planned: graphical views", pbb=True)
+P("Two graphical screens are planned for a later stage. The plan view draws one parcel with the buildings on it, coloured owned or not owned. The map shows many parcels seen from above on a street map; a click selects a parcel and opens its plan view. Both follow the access levels: a visitor sees only owned or not owned. They need the boundary of every parcel and the position of every building to be stored as coordinates, and a map library such as Leaflet in the frontend. The mock-ups below are drawings of the idea, not real map data.", keep=True)
+fig("ui_parcel_plan.png", "Mock-up (planned): plan view of a parcel with its buildings", 5.6, 4.4)
+fig("ui_parcel_map.png", "Mock-up (planned): bird's-eye map of many parcels", 5.6, 4.4)
 
 # ================= 10 =================
 H1("10. Portability", pbb=True)
@@ -293,7 +325,7 @@ table([2400, 3300, 3900], [["Software", "What it is", "Difference from Cadastru"
     ["eTerra (ANCPI, Romania)", "National platform for cadastre and land book information.", "Official and legally valid; Cadastru is a small educational system without legal value."],
     ["ArcGIS (Esri)", "Commercial GIS suite, used for parcel and land administration.", "Map-centred and much larger; Cadastru starts with the register and the ownership history."],
     ["QGIS", "Open-source GIS application for viewing and editing spatial data.", "A desktop GIS tool; Cadastru is a web application with roles and a focus on ownership records."]], sz=18)
-P("A map view is planned for a later stage (PostGIS in the database and Leaflet in the frontend), which would bring Cadastru closer to these tools.", before=60)
+P("A plan view of a parcel and a bird's-eye map are planned for a later stage (section 9.3), with PostGIS in the database and Leaflet in the frontend. They would bring Cadastru closer to these tools.", before=60)
 
 NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
 document = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {NS}><w:body>{"".join(body)}{sect("P")}</w:body></w:document>'
